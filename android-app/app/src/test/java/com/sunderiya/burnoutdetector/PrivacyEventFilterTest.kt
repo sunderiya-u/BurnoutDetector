@@ -119,4 +119,79 @@ class PrivacyEventFilterTest {
             )
         )
     }
+
+    @Test
+    fun rejectsStockAndroidKeyboard() {
+        assertFalse(
+            checkEvent(app = "com.android.inputmethod.latin")
+        )
+    }
+
+    @Test
+    fun rejectsPermissionControllers() {
+        listOf(
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller"
+        ).forEach { app ->
+            assertFalse(checkEvent(app = app))
+        }
+    }
+
+    @Test
+    fun rejectsLaunchers() {
+        listOf(
+            "com.android.launcher3",
+            "com.google.android.apps.nexuslauncher",
+            "com.sec.android.app.launcher"
+        ).forEach { app ->
+            assertFalse(checkEvent(app = app))
+        }
+    }
+
+    @Test
+    fun rejectsPasswordManagers() {
+        listOf(
+            "com.bitwarden.passwordmanager",
+            "com.agilebits.onepassword",
+            "com.lastpass.lpandroid"
+        ).forEach { app ->
+            assertFalse(checkEvent(app = app))
+        }
+    }
+
+    @Test
+    fun rejectsAuthenticatorApplications() {
+        listOf(
+            "com.google.android.apps.authenticator2",
+            "com.azure.authenticator"
+        ).forEach { app ->
+            assertFalse(checkEvent(app = app))
+        }
+    }
+
+    @Test
+    fun rejectsSamsungPass() {
+        assertFalse(
+            checkEvent(app = "com.samsung.android.samsungpass")
+        )
+    }
+
+    @Test
+    fun rejectsPasswordAcrossAllSupportedEventTypes() {
+        listOf(
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        ).forEach { type ->
+            assertFalse(
+                checkEvent(password = true, type = type)
+            )
+        }
+    }
+
+    @Test
+    fun rejectsWhitespaceOnlyPackageName() {
+        assertFalse(checkEvent(app = "   "))
+    }
+
 }

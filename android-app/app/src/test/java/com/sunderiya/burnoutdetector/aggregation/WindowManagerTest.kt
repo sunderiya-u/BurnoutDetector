@@ -1,4 +1,3 @@
-
 package com.sunderiya.burnoutdetector.aggregation
 
 import org.junit.Assert.*
@@ -15,48 +14,91 @@ class WindowManagerTest {
     private val appA = "test.app.a"
     private val appB = "test.app.b"
 
-    // Simulated clocks with a constant UTC offset.
-    private fun start(time: Long = 0L) {
-        manager.start(time, time, 60)
+    // Simulate periodic observation without moving the actual event time.
+    private var lastObserved = 0L
+    private var anchorWall = 0L
+    private var anchorElapsed = 0L
+    private var offset = 60
+
+    private fun start(time: Long = 0L) = startClocks(time, time, 60)
+
+    private fun startClocks(wall: Long, elapsed: Long, utcOffset: Int) {
+        val wasActive = manager.isMonitoring()
+        manager.start(wall, elapsed, utcOffset)
+        if (!wasActive) {
+            lastObserved = elapsed
+            anchorWall = wall
+            anchorElapsed = elapsed
+            offset = utcOffset
+        }
     }
 
-    private fun tick(time: Long): Boolean {
-        return manager.tick(time, time, 60)
+    private fun advanceBefore(time: Long) {
+        if (!manager.isMonitoring()) return
+        while (time - lastObserved > 1_000L) {
+            lastObserved += 1_000L
+            assertTrue(manager.tick(
+                anchorWall + lastObserved - anchorElapsed,
+                lastObserved, offset
+            ))
+        }
     }
+
+    private fun recordObservation(time: Long) {
+        if (manager.isMonitoring() && time >= lastObserved) {
+            lastObserved = time
+        }
+    }
+
+    private fun observedTick(
+        wallTimeMs: Long, elapsedTimeMs: Long, offsetMinutes: Int
+    ): Boolean {
+        advanceBefore(elapsedTimeMs)
+        val accepted = manager.tick(wallTimeMs, elapsedTimeMs, offsetMinutes)
+        if (accepted) {
+            val projected = anchorWall + elapsedTimeMs - anchorElapsed
+            if (kotlin.math.abs(wallTimeMs - projected) > 2_000L ||
+                offsetMinutes != offset) {
+                anchorWall = wallTimeMs
+                anchorElapsed = elapsedTimeMs
+                offset = offsetMinutes
+            }
+            recordObservation(elapsedTimeMs)
+        }
+        return accepted
+    }
+
+    private fun tick(time: Long): Boolean = observedTick(time, time, 60)
 
     private fun pause(time: Long) {
+        advanceBefore(time)
         manager.pause(time, time, 60)
     }
 
     private fun type(time: Long) {
-        manager.processTextChange(
-            addedCount = 1,
-            removedCount = 0,
-            wallTimeMs = time,
-            elapsedTimeMs = time,
-            offsetMinutes = 60
-        )
+        advanceBefore(time)
+        manager.processTextChange(1, 0, time, time, 60)
+        recordObservation(time)
     }
 
     private fun scroll(time: Long) {
-        manager.processScroll(
-            wallTimeMs = time,
-            elapsedTimeMs = time,
-            offsetMinutes = 60,
-            deltaY = 10
-        )
+        advanceBefore(time)
+        manager.processScroll(time, time, 60, deltaY = 10)
+        recordObservation(time)
     }
 
-    private fun windowChange(
-        packageName: String?,
-        time: Long
+    private fun windowChange(packageName: String?, time: Long) {
+        advanceBefore(time)
+        manager.processWindowChange(packageName, time, time, 60)
+        recordObservation(time)
+    }
+
+    private fun interruptContext(
+        wallTimeMs: Long, elapsedTimeMs: Long, offsetMinutes: Int
     ) {
-        manager.processWindowChange(
-            packageName = packageName,
-            wallTimeMs = time,
-            elapsedTimeMs = time,
-            offsetMinutes = 60
-        )
+        advanceBefore(elapsedTimeMs)
+        manager.interruptContext(wallTimeMs, elapsedTimeMs, offsetMinutes)
+        recordObservation(elapsedTimeMs)
     }
 
     // -----------------------------------------
@@ -578,7 +620,7 @@ class WindowManagerTest {
         windowChange(appA, 1000L)
         windowChange(appB, 2000L)
 
-        manager.interruptContext(
+        interruptContext(
             wallTimeMs = 2500L,
             elapsedTimeMs = 2500L,
             offsetMinutes = 60
@@ -595,7 +637,7 @@ class WindowManagerTest {
 
         scroll(1000L)
 
-        manager.interruptContext(
+        interruptContext(
             wallTimeMs = 1100L,
             elapsedTimeMs = 1100L,
             offsetMinutes = 60
@@ -619,7 +661,7 @@ class WindowManagerTest {
 
         scroll(1000L)
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 101_000L,
             elapsedTimeMs = 100_000L,
             offsetMinutes = 60
@@ -638,7 +680,7 @@ class WindowManagerTest {
 
         scroll(1000L)
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 102_000L,
             elapsedTimeMs = 100_000L,
             offsetMinutes = 60
@@ -655,7 +697,7 @@ class WindowManagerTest {
 
         scroll(1000L)
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 600_000L,
             elapsedTimeMs = 100_000L,
             offsetMinutes = 60
@@ -663,7 +705,7 @@ class WindowManagerTest {
 
         assertTrue(summaries.isEmpty())
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 900_000L,
             elapsedTimeMs = 400_000L,
             offsetMinutes = 60
@@ -682,7 +724,7 @@ class WindowManagerTest {
 
         scroll(610_000L)
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 300_000L,
             elapsedTimeMs = 620_000L,
             offsetMinutes = 60
@@ -690,7 +732,7 @@ class WindowManagerTest {
 
         assertTrue(summaries.isEmpty())
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 600_000L,
             elapsedTimeMs = 920_000L,
             offsetMinutes = 60
@@ -709,13 +751,13 @@ class WindowManagerTest {
 
         tick(300_000L)
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 0L,
             elapsedTimeMs = 310_000L,
             offsetMinutes = 60
         )
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 300_000L,
             elapsedTimeMs = 610_000L,
             offsetMinutes = 60
@@ -730,7 +772,7 @@ class WindowManagerTest {
 
         scroll(1000L)
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 120_000L,
             elapsedTimeMs = 120_000L,
             offsetMinutes = 120
@@ -738,7 +780,7 @@ class WindowManagerTest {
 
         assertTrue(summaries.isEmpty())
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 300_000L,
             elapsedTimeMs = 300_000L,
             offsetMinutes = 120
@@ -817,13 +859,9 @@ class WindowManagerTest {
 
     @Test
     fun differentClockOriginsProduceCorrectDuration() {
-        manager.start(
-            wallTimeMs = 600_000L,
-            elapsedTimeMs = 50_000L,
-            offsetMinutes = 60
-        )
+        startClocks(600_000L, 50_000L, 60)
 
-        manager.tick(
+        observedTick(
             wallTimeMs = 900_000L,
             elapsedTimeMs = 350_000L,
             offsetMinutes = 60
@@ -835,5 +873,79 @@ class WindowManagerTest {
         assertEquals(900_000L, result.endTime)
         assertEquals(300_000L, result.monitoredMs)
         assertTrue(result.isComplete)
+    }
+    // 11. Observation gaps: raw ticks deliberately bypass simulation.
+    @Test
+    fun observationGapBelowLimitPreservesCoverage() {
+        start()
+        assertTrue(manager.tick(4_999L, 4_999L, 60))
+        manager.pause(5_000L, 5_000L, 60)
+        assertEquals(5_000L, summaries.single().monitoredMs)
+    }
+
+    @Test
+    fun observationGapExactlyAtLimitPreservesCoverage() {
+        start()
+        assertTrue(manager.tick(5_000L, 5_000L, 60))
+        manager.pause(5_000L, 5_000L, 60)
+        assertEquals(5_000L, summaries.single().monitoredMs)
+    }
+
+    @Test
+    fun observationGapAboveLimitRestartsCoverage() {
+        start()
+        assertTrue(manager.tick(5_001L, 5_001L, 60))
+        manager.pause(6_001L, 6_001L, 60)
+        assertEquals(1_000L, summaries.single().monitoredMs)
+    }
+
+    @Test
+    fun longObservationGapDoesNotCreateArtificialWindows() {
+        start()
+        assertTrue(manager.tick(900_000L, 900_000L, 60))
+        assertTrue(summaries.isEmpty())
+        assertTrue(manager.isMonitoring())
+        manager.pause(900_000L, 900_000L, 60)
+        assertTrue(summaries.isEmpty())
+    }
+
+    @Test
+    fun observationGapDiscardsPreviousMeasurements() {
+        start()
+        repeat(20) { type(100L + it * 100L) }
+        scroll(2_100L)
+        windowChange(appA, 2_200L)
+        windowChange(appB, 2_300L)
+        assertTrue(manager.tick(10_000L, 10_000L, 60))
+        manager.pause(11_000L, 11_000L, 60)
+        val result = summaries.single()
+        assertNull(result.typedCharCount)
+        assertEquals(0, result.eventCount)
+        assertEquals(0, result.scrollGestureCount)
+        assertEquals(0, result.appSwitchCount)
+        assertEquals(1_000L, result.monitoredMs)
+    }
+
+    @Test
+    fun monitoringRecoversAfterObservationGap() {
+        start()
+        assertTrue(manager.tick(300_000L, 300_000L, 60))
+        for (time in 301_000L..600_000L step 1_000L) {
+            assertTrue(manager.tick(time, time, 60))
+        }
+        val result = summaries.single()
+        assertEquals(300_000L, result.startTime)
+        assertEquals(300_000L, result.monitoredMs)
+        assertTrue(result.isComplete)
+    }
+
+    @Test
+    fun observationGapPreservesPreviouslyFinalizedWindows() {
+        start()
+        tick(300_000L)
+        val original = summaries.single()
+        assertTrue(manager.tick(900_000L, 900_000L, 60))
+        assertEquals(1, summaries.size)
+        assertEquals(original, summaries.single())
     }
 }

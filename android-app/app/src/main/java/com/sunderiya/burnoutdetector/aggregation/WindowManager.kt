@@ -11,6 +11,7 @@ class WindowManager(
             FeatureCalculator.WINDOW_DURATION_MS
 
         private const val CLOCK_TOLERANCE_MS = 2000L
+        private const val MAX_OBSERVATION_GAP_MS = 5_000L
     }
 
     private val accumulator = WindowAccumulator()
@@ -113,6 +114,18 @@ class WindowManager(
             offsetMinutes !in -1080..1080
         ) {
             return false
+        }
+        val observationGap = elapsedTimeMs - lastElapsedMs
+
+        if (observationGap > MAX_OBSERVATION_GAP_MS) {
+
+            restartAfterClockChange(
+                wallTimeMs,
+                elapsedTimeMs,
+                offsetMinutes
+            )
+
+            return true
         }
 
         val expectedWallTime =

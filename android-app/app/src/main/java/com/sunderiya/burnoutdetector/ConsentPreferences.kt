@@ -52,13 +52,27 @@ class ConsentPreferences(context: Context) {
             saved && gateAllowed
         }
 
+
     suspend fun saveConsent() {
 
-        MonitoringGate.close()
+        val request = MonitoringGate.beginActivationRequest()
+            ?: error("A privacy operation is in progress.")
 
         preferenceMutex.withLock {
 
+            check(
+                MonitoringGate.isActivationRequestValid(request)
+            ) {
+                "Consent request is no longer valid."
+            }
+
             appContext.consentDataStore.edit { preferences ->
+
+                check(
+                    MonitoringGate.isActivationRequestValid(request)
+                ) {
+                    "Consent request was cancelled."
+                }
 
                 preferences[CONSENT_ACCEPTED_AT] =
                     System.currentTimeMillis()
@@ -68,20 +82,48 @@ class ConsentPreferences(context: Context) {
         }
     }
 
+
     suspend fun setMonitoringEnabled(enabled: Boolean) {
 
-        val request = MonitoringGate.close()
+        if (!enabled) {
+
+            MonitoringGate.close()
+
+            preferenceMutex.withLock {
+
+                appContext.consentDataStore.edit { preferences ->
+
+                    preferences[MONITORING_ENABLED] = false
+                }
+            }
+
+            return
+        }
+
+        val request = MonitoringGate.beginActivationRequest()
+            ?: error("A privacy operation is in progress.")
 
         preferenceMutex.withLock {
+
+            check(
+                MonitoringGate.isActivationRequestValid(request)
+            ) {
+                "Monitoring request is no longer valid."
+            }
 
             val updatedPreferences =
                 appContext.consentDataStore.edit { preferences ->
 
+                    check(
+                        MonitoringGate.isActivationRequestValid(request)
+                    ) {
+                        "Monitoring request was cancelled."
+                    }
+
                     val hasConsent =
                         preferences[CONSENT_ACCEPTED_AT] != null
 
-                    preferences[MONITORING_ENABLED] =
-                        enabled && hasConsent
+                    preferences[MONITORING_ENABLED] = hasConsent
                 }
 
             val hasConsent =
@@ -90,12 +132,23 @@ class ConsentPreferences(context: Context) {
             val savedEnabled =
                 updatedPreferences[MONITORING_ENABLED] ?: false
 
-            if (enabled && hasConsent && savedEnabled) {
-
+            if (
+                hasConsent &&
+                savedEnabled &&
                 MonitoringGate.openIfCurrent(request)
+            ) {
+                return@withLock
             }
+
+            appContext.consentDataStore.edit { preferences ->
+
+                preferences[MONITORING_ENABLED] = false
+            }
+
+            error("Monitoring activation was rejected.")
         }
     }
+
 
     suspend fun clearConsent() {
 
