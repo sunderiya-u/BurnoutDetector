@@ -72,7 +72,7 @@ Each text-change event is classified by its net change, `addedCount − removedC
 | −1 | Deletion |
 | 0 | Not a keystroke (e.g., composing-text or formatting update); ignored |
 | > +1 or < −1 | Replacement (autocorrect, suggestion, paste, or field clearing) |
-| Invalid value (e.g., `removedCount = −1`) | Skipped and counted in `invalidEventCount` |
+| Invalid value (e.g., `removedCount = −1`) | Skipped; counted internally but not persisted, so that suppressed typing activity is not exposed (see [`../month-3/feature-extraction.md`](../month-3/feature-extraction.md), Section 8.2) |
 
 ### 3.2. InteractionWindow
 
@@ -88,21 +88,21 @@ Stores features computed from the events of one five-minute interval. This is th
 | `utcOffsetMinutes` | Int | No | Device time-zone offset, for time-of-day analysis |
 | `monitoredMs` | Long | No | Time within the window during which monitoring was active |
 | `isComplete` | Boolean | No | `true` only if monitoring was active for the entire window (`monitoredMs` = 300,000 ms); see Section 6 |
-| `eventCount` | Int | No | Number of accepted events in the window |
-| `invalidEventCount` | Int | No | Events skipped because of missing or invalid values (NFR04) |
+| `eventCount` | Int | No | Number of accepted non-typing (scroll and window-change) events in the window. Typing events are excluded so that the field does not reveal typing activity in suppressed windows |
+| `invalidEventCount` | Int | No | Scroll and application-switch events skipped because of missing or invalid values (NFR04). Invalid typing events are excluded for the same reason; the value is a quality indicator rather than an exact count of malformed events |
 | `typedCharCount` | Int | Yes | Text changes with a net change of +1. `null` under minimum-activity suppression (Section 3.1) |
 | `deletionCount` | Int | Yes | Text changes with a net change of −1. `null` under suppression |
 | `replacementCount` | Int | Yes | Text changes with a net change above +1 or below −1 (autocorrect, suggestions, paste, clearing). `null` under suppression |
 | `activeTypingMs` | Long | Yes | Time spent actively typing; pauses above a threshold are excluded. `null` under suppression |
-| `typingSpeed` | Double | Yes | Characters per minute of active typing. `null` if fewer than 20 characters were typed |
+| `typingSpeed` | Double | Yes | Characters per minute of active typing. `null` if fewer than 20 characters were typed or no active typing duration was measured |
 | `correctionRatio` | Double | Yes | Deletion-based correction ratio: `deletionCount / (typedCharCount + deletionCount)`. `null` if fewer than 20 characters were typed |
 | `scrollGestureCount` | Int | No | Number of scroll gestures. Scroll events less than about 300 ms apart are grouped into one gesture, because Android delivers continuous scrolling as a stream of events roughly every 100 ms |
 | `scrollActiveMs` | Long | No | Total duration of scroll gestures |
 | `scrollVariability` | Double | Yes | Standard deviation of scroll gesture durations. `null` if fewer than two gestures occurred |
-| `scrollDistancePx` | Long | Yes | Total absolute scroll distance, only from applications that report it. `null` if no application in the window reported a distance |
-| `appSwitchCount` | Int | No | Number of switches to a different application that stayed in the foreground for at least about one second. The launcher and system overlays are not counted as applications |
+| `scrollDistancePx` | Long | Yes | Total absolute scroll distance, only from applications that report it. `null` if no accepted scroll event in the window carried a defined delta. Applications that report a delta of 0 instead of an undefined value are currently counted as reporting zero distance (see [`../month-3/feature-extraction.md`](../month-3/feature-extraction.md), Section 5.7) |
+| `appSwitchCount` | Int | No | Number of switches to a different application that stayed in the foreground for at least about one second. The launcher and system overlays are not counted as applications. In the Month 3 implementation, switches made through launcher or system windows may be missed because rejected events clear the foreground reference (see [`../month-3/feature-extraction.md`](../month-3/feature-extraction.md), Section 6.4) |
 
-**Null versus zero.** Unavailable features are represented as `null`, not zero. A window without typing has an *unknown* typing speed, not a speed of zero; treating it as zero would distort baselines and statistics.
+**Null versus zero.** Unavailable features are represented as `null`, not zero. A window without typing has an *unknown* typing speed, not a speed of zero; treating it as zero would distort baselines and statistics. Scroll distance is currently an exception, because applications that report a delta of 0 instead of an undefined value cannot be distinguished from applications that report a genuine zero distance.
 
 **Counts alongside ratios.** Ratios computed from very little data are unreliable (e.g., one deletion out of two characters gives a ratio of 0.5). Storing the underlying counts allows the analysis to apply stricter activity thresholds and to recompute ratios if definitions change. The minimum of 20 typed characters is enforced at storage time (Section 3.1). Exact feature definitions and thresholds are specified in [`../month-3/feature-extraction.md`](../month-3/feature-extraction.md).
 
@@ -146,8 +146,14 @@ The following rules define when a window is stored and whether it is complete. T
 | Monitoring starts part-way through a window (enabled, resumed, or service connected) | Window stored at its boundary, `isComplete = false`, `monitoredMs` < 300,000 |
 | Monitoring is paused, or the service disconnects normally, part-way through a window | The partial window is stored immediately with `isComplete = false`; the next window starts only when monitoring resumes |
 | Consent is withdrawn part-way through a window | The partial window is discarded, not stored (see `privacy-design.md`, Section 11) |
+| Data are deleted, or monitoring stops because of an error, part-way through a window | The partial window is discarded, not stored |
+| The screen turns off part-way through a window | Treated as a pause: the partial window is stored with `isComplete = false`, and monitoring restarts part-way through a window after the device is unlocked. If the screen change is first detected by the one-second timer, the partial window is discarded instead |
+| Monitoring resumes within a window that has already been stored | The resumed portion is not stored; the first stored record for that window is retained |
+| The wall clock changes by more than 2 s, the time-zone offset changes, or no observation is made for more than 5 s | The unfinished window is discarded and a new partial window starts |
 | The process is stopped abruptly (e.g., crash or forced stop) | The in-memory totals are lost; that window is not stored |
 | Monitoring is not active at any time during a window | No window is stored |
+
+The rows for data deletion, errors, screen state, resumption, and clock changes describe the Month 3 implementation (see [`../month-3/feature-extraction.md`](../month-3/feature-extraction.md), Sections 7.4–7.9).
 
 When a window is stored, its in-memory totals are converted into features and written as one `InteractionWindow` row, and the accumulator is reset. Because only one row is written per window, no multi-step transaction is needed. The unique index on `startTime` prevents the same window from being stored twice.
 
@@ -170,6 +176,8 @@ Small configuration values are stored with Jetpack DataStore rather than Room, b
 | `consentAcceptedAt` | When the user accepted the information screen (FR01) |
 | `monitoringEnabled` | Whether the user has paused monitoring (FR11) |
 | Diagnostics counters | Number of skipped or malformed events (NFR04) |
+
+At revision 794c61f, only `consentAcceptedAt` (stored as `consent_accepted_at`) and `monitoringEnabled` (stored as `monitoring_enabled`) are implemented. The participant code and the diagnostics counters are planned.
 
 ## 9. Export Format
 

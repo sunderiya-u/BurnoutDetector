@@ -48,6 +48,8 @@ Functional requirements describe the operations that the Burnout Detector applic
 | Month 3 | FR04a, FR04b, FR05, FR06, FR07, FR08, FR12 | Planned: feature extraction, in-memory aggregation, Room storage, and data deletion |
 | Month 4 | FR09, FR13, FR14, FR15, FR16 | Planned: fatigue prompts, export, baseline, anomaly detection, and feedback (export and prompts must be completed before the user study in Month 5) |
 
+The status of each requirement at the end of Month 3 is recorded in the [Month 3 implementation report](../month-3/implementation-report.md), Section 14.2.
+
 **Feasibility note for FR04a–b.** Android accessibility events do not expose individual keypresses. They do report how many characters were added and removed in each text change. Device testing on a Samsung Galaxy S21 Ultra showed two reporting patterns, single-character changes and whole-word replacement, which are both handled by classifying events by their net change (see `testing-report.md`, Section 8.2). Whether this holds for other manufacturers and keyboard applications (e.g., Gboard) is investigated under RQ1 on a second device.
 
 ## 3. Non-Functional Requirements
@@ -103,14 +105,16 @@ The application is organized as a pipeline of layers. Each layer has one respons
 | 3. Event collection | `BurnoutAccessibilityService` | Implemented | Receives events and processes them only while consent is given and monitoring is enabled |
 | 4. Privacy filtering | `PrivacyEventFilter` | Implemented | Rejects events flagged as password fields, events from the application itself, system and keyboard windows, and unsupported event types |
 | 5. Classification and aggregation | Event classifier and in-memory window accumulator | Planned (Month 3) | Classifies events by net change, groups scroll gestures, detects application switches, and keeps running totals in memory. **Privacy boundary:** only numeric window totals leave this layer |
-| 6. Storage | Room database (`AppDatabase`, DAOs) | Planned (Month 3) | Stores aggregated five-minute windows and fatigue prompts on the device. Individual events are never stored |
+| 6. Storage | Room database (`BurnoutDatabase`, DAOs) | Planned (Month 3) | Stores aggregated five-minute windows and fatigue prompts on the device. Individual events are never stored |
 | 7. Presentation | Compose screens | Partly implemented | Consent, monitoring controls, and withdrawal are implemented; fatigue prompts, data status, export, and deletion are planned |
+
+The statuses in this table and in the diagram reflect the end of Month 2. Layers 5 and 6, and data deletion in layer 7, were implemented in Month 3; see the [Month 3 implementation report](../month-3/implementation-report.md), Sections 6–9 and 14.2.
 
 ## 5. Data Flow
 
 1. The user types, scrolls, or switches apps.
 2. Android sends an `AccessibilityEvent` to `BurnoutAccessibilityService`.
-3. The service checks the monitoring gate, and `PrivacyEventFilter` checks the event type and source. Events flagged as password fields, events from the application itself, and events from system, keyboard, sign-in, and credential components are discarded.
+3. The service checks the monitoring gate, and `PrivacyEventFilter` checks the event type and source. Events flagged as password fields, events from the application itself, and events from system, keyboard, sign-in, and credential components are discarded. (The sign-in and credential exclusions are not yet implemented at revision 794c61f; see the [Month 3 implementation report](../month-3/implementation-report.md), Section 11.3.)
 4. For accepted events, the classifier determines the event type (typed character, deletion, replacement, scroll, or application switch) and updates running totals **in memory**. Only numeric values are used: the net character change, timestamps, and, where available, scroll distance.
 5. Individual events are never written to storage. This protects against cases where a password field is not recognized by Android (see `testing-report.md`, Section 8.6).
 6. At the end of each fixed five-minute window, the in-memory totals are converted into an `InteractionWindow` containing the computed features (typing speed, deletion-based correction ratio, scroll gestures, application switches), which is written to the Room database on a background thread. Typing features are stored as `null` if fewer than 20 characters were typed. The totals are then reset (NFR09). Partial and incomplete windows are handled as defined in `database-design.md`, Section 6.

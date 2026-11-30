@@ -2,162 +2,172 @@
 
 **Passive Mobile-Based Mental Fatigue Detection Using Typing and Interaction Patterns**
 
-BSc thesis project, University of Debrecen
+BSc thesis project, University of Debrecen, Faculty of Informatics
 
-**Student:** Sunderiya Uuganbayar
+**Student:** Sunderiya Uuganbayar\
 **Supervisor:** Biro Piroska
+
+> **Status (November 30, 2026, revision `794c61f`):** research prototype. `LIVE_COLLECTION_READY = false`, so live behavioral collection is disabled. The application is **not ready for participant deployment** and is not a validated mental fatigue detection system.
 
 ---
 
-## About the Project
+## Research Objective
 
-Burnout Detector is a native Android research application developed in Kotlin. The project investigates whether smartphone interaction patterns can provide early indicators of mental fatigue without collecting the actual content of user interactions.
+Burnout Detector is a native Android research application written in Kotlin. The thesis investigates whether privacy-conscious smartphone interaction metadata (typing activity, deletion-based corrections, scrolling, and application switching), aggregated into five-minute windows and compared with a personalized baseline, is associated with self-reported short-term mental fatigue.
 
-The proposed system uses Android's AccessibilityService to derive behavioral metadata, including:
-
-- Typing-related speed and timing indicators.
-- Backspace and correction frequency.
-- Scroll variability.
-- Application-switching frequency.
-
-The planned behavioral features will be aggregated into five-minute windows and compared against a personalized baseline established during an initial observation period.
-
-A lightweight, rule-based anomaly detection mechanism will identify behavioral deviations. Its output will be evaluated against participants' self-reported fatigue ratings.
-
-The application is an exploratory fatigue-awareness research tool, not a clinical or diagnostic system.
+Self-reports will use the Karolinska Sleepiness Scale (KSS), a measure of subjective sleepiness that serves as a proxy for reduced alertness. The application does not measure or diagnose burnout or any other medical condition. Research questions, hypotheses, and planned methods are summarized in the [Research Foundation](thesis/research-foundation.md).
 
 ## Current Development Status
 
-**Current milestone: Month 2 - Completed at prototype level**
-
-The Android application currently implements:
-
-- Research consent interface.
-- Persistent consent management using Jetpack DataStore.
-- Monitoring activation and pause controls.
-- Consent withdrawal.
-- AccessibilityService prototype.
-- Privacy event filtering.
-- Immediate monitoring permission control.
-- Generation-based invalidation of outdated activation requests.
-- Safe application process restart behavior.
-- Android backup restrictions.
-- Preference error handling.
-
-Behavioral metric extraction and Room database integration are planned for Month 3 and are not yet implemented.
-
-## Privacy by Design
-
-### Implemented Safeguards
-
-- Explicit informed consent before monitoring.
-- Monitoring disabled by default.
-- Immediate monitoring permission revocation.
-- Manual monitoring reactivation after process restart.
-- Rejection of password-flagged accessibility events.
-- Exclusion of selected system and keyboard applications.
-- Restricted accessibility event categories.
-- No access to actual typed text in the implemented service.
-- No screenshot collection.
-- No persistent storage of application package names.
-- No declared Internet permission.
-- Android backup restrictions.
-
-The current prototype stores only consent and monitoring preferences. Behavioral metrics are not yet extracted or persisted.
-
-### Planned Safeguards
-
-- Local-only behavioral data storage using Room.
-- Sanitized numerical feature extraction.
-- User-controlled behavioral data export.
-- User-controlled behavioral data deletion.
-- Monitoring-session-aware data processing.
-
-The implemented safeguards represent an initial privacy architecture rather than a complete privacy or regulatory compliance assessment.
-
-For further details, see the [Privacy Design](thesis/month-2/privacy-design.md).
-
-## System Architecture
-
-The current prototype separates user interface logic, persistent preference management, monitoring permission control, accessibility event observation, and privacy filtering.
-
-| Component | Responsibility |
-|---|---|
-| MainActivity | Consent interface and monitoring dashboard |
-| ConsentPreferences | Persistent consent and monitoring preferences |
-| MonitoringGate | Immediate monitoring permission control |
-| BurnoutAccessibilityService | Accessibility event observation |
-| PrivacyEventFilter | Event eligibility and privacy filtering |
-
-Architecture documentation:
-
-- [System Design](thesis/month-2/system-design.md)
-- [Editable Architecture Diagram](thesis/month-2/architecture.drawio)
-- [Database Design](thesis/month-2/database-design.md)
-- [Implementation Report](thesis/month-2/implementation-report.md)
-
-## Testing and Verification
-
-### Month 2 Test Results
-
-| Testing category | Passed | Failed | Inconclusive |
-|---|---:|---:|---:|
-| Automated unit tests | 20 | 0 | 0 |
-| Physical device regression tests | 9 | 0 | 1 |
-| Total | 29 | 0 | 1 |
-
-Additional verification included:
-
-- AccessibilityService connection testing.
-- Monitoring permission verification using Logcat.
-- Application process restart testing.
-- Physical device reboot testing.
-- Android manifest inspection.
-- Installed application backup flag inspection.
-- Android Backup Manager rejection testing.
-
-Physical device testing was performed on a Samsung Galaxy S21 Ultra (SM-G998N) running Android 15.
-
-Withdrawal during a pending activation operation remains inconclusive and requires controlled integration testing.
-
-Further testing of storage failure recovery, activity lifecycle behavior, sensitive event handling, and device compatibility is required before research participant deployment.
-
-Full details: [Month 2 Testing Report](thesis/month-2/testing-report.md).
-
-## Project Progress
+**Current milestone:** Month 3 completed at prototype level (feature extraction, aggregation, and local storage).
 
 | Month | Focus | Status |
 |---|---|---|
-| 1 | Literature review and problem definition | In revision |
+| 1 | Literature review and problem definition | Completed; revised during Month 3 |
 | 2 | System design and monitoring prototype | Completed at prototype level |
-| 3 | Data collection and feature extraction | Next milestone |
-| 4 | Baseline modelling and detection logic | Planned |
-| 5 | User study and data collection | Planned |
+| 3 | Feature extraction, five-minute aggregation, and local storage | Completed at prototype level; live collection disabled |
+| 4 | Fatigue self-reports, export, personalized baseline, and anomaly detection | Planned |
+| 5 | User study and data collection | Planned; conditional on technical readiness, supervisor agreement, and any required ethics approval |
 | 6 | Data analysis and validation | Planned |
-| 7-8 | Thesis writing and finalisation | Planned |
+| 7–8 | Thesis writing and finalisation | Planned |
 
-### Month 1 - Research Foundation
+## Implemented Functionality
 
-- [Literature Review](thesis/month-1/literature-review.md)
-- [Problem Statement](thesis/month-1/problem-statement.md)
-- [Research Questions](thesis/month-1/research-questions.md)
+- Research consent interface with withdrawal and data-deletion controls (Jetpack Compose).
+- Persistent consent and monitoring preferences (Preferences DataStore).
+- Process-local monitoring authorization with sessions and single-use pause-write permits.
+- Monitoring lifecycle coordination for pause, consent withdrawal, data deletion, screen-off, service disconnection, and errors.
+- AccessibilityService integration with privacy filtering (live processing disabled by the safeguard).
+- Numeric typing, scrolling, and application-switching feature extraction.
+- Fixed five-minute window aggregation with minimum-activity suppression.
+- Local Room database with validation, a repository, and coordinated deletion.
+- Storage for KSS fatigue reports (the self-report interface is planned).
 
-### Month 2 - System Design and Prototype
+## System Architecture
 
-- [System Design](thesis/month-2/system-design.md)
-- [Architecture Diagram](thesis/month-2/architecture.drawio)
-- [Database Design](thesis/month-2/database-design.md)
-- [Privacy Design](thesis/month-2/privacy-design.md)
-- [Implementation Report](thesis/month-2/implementation-report.md)
-- [Testing Report](thesis/month-2/testing-report.md)
-- [Completion Summary](thesis/month-2/completion-summary.md)
+![Burnout Detector architecture overview](thesis/month-3/architecture-overview.png)
 
-### Month 3 - Feature Extraction and Data Storage
+*Conceptual architecture at revision 794c61f. All current processing and storage are local to the device.*
 
-- [Feature Extraction](thesis/month-3/feature-extraction.md)
-- [Testing Report](thesis/month-3/testing-report.md)
+Implementation-level diagrams:
 
-Full research plan: [Research Foundation](thesis/research-foundation.md).
+- System architecture: [architecture.drawio](thesis/month-3/architecture.drawio) ([PNG](thesis/month-3/architecture.png))
+- Behavioral data flow: [data-flow.drawio](thesis/month-3/data-flow.drawio) ([PNG](thesis/month-3/data-flow.png))
+- Editable overview: [architecture-overview.drawio](thesis/month-3/architecture-overview.drawio)
+
+## Behavioral Feature Extraction and Window Aggregation
+
+Text changes are classified by their net character change (added − removed): +1 is a typed character, −1 a deletion, 0 is ignored, other values are replacements, and negative counts are invalid. Event text is never read.
+
+| Feature | Implemented definition |
+|---|---|
+| Typing speed | Typed characters × 60,000 ÷ active typing time in milliseconds; active typing time sums intervals of at most 2 s between consecutive typed characters or deletions, so eligible intervals involving deletions are included |
+| Correction ratio | Deletions ÷ (typed characters + deletions); replacements excluded |
+| Scrolling | Gestures formed from events at most 300 ms apart; count, active duration, population standard deviation of durations, and distance where reported |
+| Application switching | Switches confirmed after a dwell time of at least 1 s; package identifiers are processed in memory only and never persisted |
+
+Measurements are aggregated into fixed, clock-aligned windows of five minutes (300,000 ms). A one-second timer advances time and finalizes windows without adding observations. A window is complete only when monitoring covered the whole interval. Clock changes above 2 s, UTC-offset changes, and observation gaps above 5 s discard the unfinished window. If fewer than 20 characters are typed, all typing fields are stored as null.
+
+Details: [Feature Extraction](thesis/month-3/feature-extraction.md).
+
+## Local Room Database
+
+- `BurnoutDatabase` (Room, schema version 1, exported schema) stored as `burnout_detector.db` in application-private storage.
+- `interaction_windows`: one numeric summary per five-minute window, with a unique start time; no table stores individual events.
+- `fatigue_reports`: KSS prompts and responses (storage only).
+- `BurnoutRepository` validates and maps records before insertion; `DatabaseCoordinator` serializes access, re-checks write authorization, and deletes the database files with verification.
+
+## Consent, Monitoring Authorization and Privacy Safeguards
+
+- `LIVE_COLLECTION_READY = false`: live accessibility events are not processed.
+- Explicit consent is required; accepting consent does not start monitoring.
+- Monitoring starts paused after every process restart and must be requested again by the user.
+- While the screen is off or the device is locked, monitoring is temporarily suspended and resumes when the screen is on and unlocked, provided monitoring is still requested. This is separate from a user-requested pause, which lasts until the user requests monitoring again.
+- Privacy operations:
+  - **Pause** stops monitoring and retains consent and existing records.
+  - **Consent withdrawal** stops monitoring, removes consent, and retains existing records.
+  - **Data deletion** stops monitoring, removes the local database, and retains consent.
+- Withdrawal and deletion discard unfinished measurements and invalidate pending writes.
+- `PrivacyEventFilter` rejects password-flagged events, the application itself, unsupported event types, and 19 excluded packages. Filtering is best-effort, not exhaustive.
+- No raw typed text or screenshots are intentionally collected or persisted; only numeric window summaries are stored.
+- The INTERNET permission is not declared, window-content retrieval is disabled, and Android backup is disabled.
+
+Details: [Privacy Design](thesis/month-2/privacy-design.md) and [Implementation Report](thesis/month-3/implementation-report.md).
+
+## Testing and Verification
+
+Regression run of November 30, 2026, on implementation revision `794c61f`:
+
+| Measure | Result |
+|---|---|
+| Unit tests (JVM) | 354 passed |
+| Instrumented tests (Android emulator) | 62 passed |
+| Total automated tests | 416 |
+| Failures | 0 |
+| Skipped | 0 |
+| Success rate | 100% |
+
+The unit tests ran after a clean build, and the instrumented tests ran on an Android emulator (Medium_Phone_API_37.0) with Gradle 9.9.1. Eighteen manual interface tests passed, and selected checks were performed on a Samsung Galaxy S21 Ultra running Android 15. Passing tests demonstrate implementation behavior under the tested conditions; they do not validate mental fatigue detection.
+
+Details: [Month 3 Testing Report](thesis/month-3/testing-report.md) · Evidence: [unit test report](thesis/month-3/screenshots/07-unit-test-results.png), [instrumented test report](thesis/month-3/screenshots/08-instrumented-test-results.png).
+
+## Technology Stack
+
+Verified against `android-app/app/build.gradle.kts`, `android-app/gradle/libs.versions.toml`, and the Gradle wrapper.
+
+| Technology | Version or setting |
+|---|---|
+| Kotlin | 2.2.10 |
+| Android Gradle Plugin | 9.5.2 |
+| Gradle | 9.9.1 (wrapper); daemon toolchain JDK 25 |
+| Java compatibility | 11 |
+| Android SDK | minSdk 28, compileSdk 37, targetSdk 37 |
+| Jetpack Compose | BOM 2026.02.01, Material 3 |
+| Preferences DataStore | 1.1.7 |
+| Room | 2.8.5, with KSP 2.3.14 |
+| Kotlin Coroutines and Flow | Asynchronous processing and observable state |
+| Testing | JUnit 4.13.2, AndroidX Test JUnit 1.1.5, Espresso 3.5.1, Room Testing 2.8.5 |
+
+## Building and Testing
+
+### Prerequisites
+
+- Android Studio with the Android SDK for API level 37.
+- A JDK 25 toolchain for the Gradle daemon (bundled with recent Android Studio versions).
+- An Android device or emulator running Android 9 (API 28) or later.
+
+### Build and run the unit tests
+
+From the repository root:
+
+```powershell
+cd android-app
+```
+
+```powershell
+.\gradlew.bat clean assembleDebug testDebugUnitTest
+```
+
+The unit test report is generated at `android-app/app/build/reports/tests/testDebugUnitTest/index.html`.
+
+### Run the instrumented tests
+
+Start an emulator or connect a device, then run:
+
+```powershell
+.\gradlew.bat connectedDebugAndroidTest
+```
+
+The report is generated at `android-app/app/build/reports/androidTests/connected/debug/index.html`.
+
+### Running the prototype
+
+1. Install and open Burnout Detector.
+2. Read the research consent information and accept consent.
+3. Enable Burnout Detector Monitoring manually in Android Accessibility settings. On Android 13 and later, an APK installed outside an app store may first require **Allow restricted settings**.
+4. Return to the application and enable monitoring.
+
+Because `LIVE_COLLECTION_READY = false`, a monitoring request does not start behavioral data collection. Monitoring is paused by default after every process restart.
 
 ## Repository Structure
 
@@ -165,112 +175,63 @@ Full research plan: [Research Foundation](thesis/research-foundation.md).
 BurnoutDetector/
 |-- android-app/
 |   |-- app/
+|   |   |-- schemas/                  Exported Room schema (version 1)
+|   |   |-- src/main/java/com/sunderiya/burnoutdetector/
+|   |   |   |-- aggregation/          WindowManager, WindowAccumulator, FeatureCalculator
+|   |   |   |-- processing/           EventClassifier and feature trackers
+|   |   |   |-- data/                 Room database, DAOs, repository, mapper, validators
+|   |   |   |-- lifecycle/            Monitoring lifecycle coordination
+|   |   |   |-- monitoring/           MonitoringClock
+|   |   |   |-- ui/theme/             Compose theme
+|   |   |   `-- *.kt                  Service, consent, gate, filter, UI controller, MainActivity
+|   |   |-- src/test/                 JVM unit tests
+|   |   `-- src/androidTest/          Instrumented tests
 |   |-- gradle/
 |   |-- build.gradle.kts
-|   |-- settings.gradle.kts
+|   `-- settings.gradle.kts
 |-- thesis/
-|   |-- month-1/
-|   |-- month-2/
-|   |   |-- architecture.drawio
-|   |   |-- database-design.md
-|   |   |-- privacy-design.md
-|   |   |-- system-design.md
-|   |   |-- implementation-report.md
-|   |   |-- testing-report.md
-|   |   |-- completion-summary.md
-|   |-- month-3/
-|   |-- research-foundation.md
-|-- README.md
+|   |-- month-1/                      Research foundation documents
+|   |-- month-2/                      System, database and privacy design; Month 2 reports
+|   |-- month-3/                      Month 3 reports, diagrams and test screenshots
+|   `-- research-foundation.md
+`-- README.md
 ```
 
-## Technology Stack
+## Documentation
 
-| Technology | Purpose | Status |
-|---|---|---|
-| Kotlin | Android application development | Implemented |
-| Android Studio | Development environment | In use |
-| Jetpack Compose | User interface | Implemented |
-| Jetpack DataStore | Persistent preferences | Implemented |
-| AccessibilityService | Interaction event observation | Prototype implemented |
-| Kotlin Coroutines and Flow | Asynchronous processing | Implemented |
-| JUnit | Automated unit testing | Implemented |
-| Room / SQLite | Local behavioral data storage | Planned |
-| Rule-based anomaly detection | Behavioral deviation detection | Planned |
-| Git and GitHub | Version control | In use |
+- [Research Foundation](thesis/research-foundation.md)
 
-## Building and Running
+**Month 1 — Research foundation:** [Literature Review](thesis/month-1/literature-review.md) · [Problem Statement](thesis/month-1/problem-statement.md) · [Research Questions](thesis/month-1/research-questions.md)
 
-### Prerequisites
+**Month 2 — System design and prototype:** [System Design](thesis/month-2/system-design.md) · [Database Design](thesis/month-2/database-design.md) · [Privacy Design](thesis/month-2/privacy-design.md) · [Architecture Diagram](thesis/month-2/architecture.drawio) · [Implementation Report](thesis/month-2/implementation-report.md) · [Testing Report](thesis/month-2/testing-report.md) · [Completion Summary](thesis/month-2/completion-summary.md)
 
-- Android Studio.
-- Android SDK compatible with the project configuration.
-- Compatible Java Development Kit.
-- Android device or emulator running Android 9 (API 28) or later.
+**Month 3 — Feature extraction and data storage:** [Feature Extraction](thesis/month-3/feature-extraction.md) · [Implementation Report](thesis/month-3/implementation-report.md) · [Testing Report](thesis/month-3/testing-report.md) · [Completion Summary](thesis/month-3/completion-summary.md) · [Architecture Overview](thesis/month-3/architecture-overview.png) · [System Architecture](thesis/month-3/architecture.png) · [Data Flow](thesis/month-3/data-flow.png)
 
-### Installation
+## Known Limitations and Unresolved Defects
 
-1. Clone this repository.
-2. Open the android-app directory in Android Studio.
-3. Allow Gradle synchronization to complete.
-4. Connect an Android device or start an emulator.
-5. Select the app run configuration.
-6. Build and run the application.
+- Application switches through launcher and system interfaces may be missed, because rejected launcher or system events clear the foreground reference.
+- Login-context exclusions (Google Play services, credential manager) are not implemented, and two password-manager package identifiers are outdated.
+- The application does not yet open the accessibility settings or explain how to disable the service.
+- The interface displays the monitoring request status, not confirmed live behavioral collection status (FR10 partly implemented).
+- Recovery after a failed privacy operation is held in memory only.
+- Deletion intervals can lower typing speed, and short bursts can inflate it; a reported scroll delta of 0 is stored as zero distance rather than as missing.
+- Complete windows may be infrequent; their availability has not yet been measured.
+- Testing covers one physical device; battery use and long-term reliability have not been measured.
+- No association between the behavioral features and mental fatigue has been established.
 
-### Running the Prototype
+The prerequisites for participant data collection are listed in the [Implementation Report](thesis/month-3/implementation-report.md), Section 17.1.
 
-1. Open Burnout Detector.
-2. Read the research consent information.
-3. Accept consent to access the dashboard.
-4. Enable Burnout Detector Monitoring in Android Accessibility settings.
-5. Return to the application.
-6. Enable monitoring manually.
-7. Use the pause or withdrawal controls to revoke monitoring permission.
+## Planned Month 4 Functionality
 
-Depending on the Android version and installation method, Android may require additional confirmation through the Allow restricted settings option before the accessibility service can be enabled.
-
-Monitoring is paused by default after an application process restart.
-
-### Building from the Terminal
-
-From the android-app directory on Windows:
-
-```powershell
-.\gradlew.bat assembleDebug
-```
-
-### Running Unit Tests
-
-```powershell
-.\gradlew.bat testDebugUnitTest
-```
-
-The generated HTML test report is available at:
-
-```text
-app/build/reports/tests/testDebugUnitTest/index.html
-```
-
-## Next Development Milestone
-
-Month 3 will focus on:
-
-- Room database implementation.
-- Sanitized behavioral metadata extraction.
-- Typing-related feature calculation.
-- Scrolling-related feature calculation.
-- Application-switch counting.
-- Five-minute feature aggregation.
-- Monitoring-session-aware data processing.
-- Local behavioral data export and deletion.
-- Additional integration and physical device testing.
+- KSS self-report interface and scheduled fatigue prompts (FR09).
+- User-controlled data export (FR13).
+- Personalized baseline (FR14) and rule-based anomaly detection (FR15).
+- Experimental fatigue feedback (FR16).
+- Correction of the Month 3 defects listed above.
 
 ## Research Disclaimer
 
-Burnout Detector is an academic research prototype.
-
-It does not diagnose burnout, mental fatigue, or any medical condition. The proposed behavioral indicators require experimental evaluation and validation.
-
-The current prototype is not yet ready for research participant deployment.
+Burnout Detector is an academic research prototype. It does not diagnose burnout, mental fatigue, or any medical condition. The proposed behavioral indicators require experimental evaluation, and the application is not ready for participant deployment.
 
 ---
 

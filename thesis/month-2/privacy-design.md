@@ -59,7 +59,7 @@ Before monitoring begins, the application displays an information and consent sc
 - The participant's ability to stop monitoring and delete their data.
 - How exported research data may be used.
 
-The participant must explicitly accept the information screen before being directed to Android's accessibility settings.
+The participant must explicitly accept the information screen before being directed to Android's accessibility settings. At revision 794c61f, the application does not yet open the accessibility settings; the participant enables the service manually.
 
 Consent is recorded locally using a timestamp in Jetpack DataStore.
 
@@ -71,7 +71,7 @@ The full participant information sheet and consent form are included as an appen
 
 ## 5. AccessibilityService Privacy Boundary
 
-Privacy is enforced in two layers: first by the Android system, through the service configuration, and then by the application's own event-processing components (`PrivacyEventFilter` in the current prototype, followed by the planned in-memory event classification and window accumulation in Month 3).
+Privacy is enforced in two layers: first by the Android system, through the service configuration, and then by the application's own event-processing components (`PrivacyEventFilter`, followed by the in-memory event classification and window accumulation implemented in Month 3).
 
 ### 5.1. System-Level Restrictions
 
@@ -106,7 +106,7 @@ The design therefore adds three protections that do not depend on password detec
 
 1. **No per-event storage.** Events are counted in memory, and only five-minute window totals are stored (Section 8). In a window that also contains other typing, a short input cannot be separated from the totals.
 2. **Minimum-activity suppression.** Typing values are stored as `null` in windows with fewer than 20 typed characters, so a window containing only a login does not reveal the input's approximate length (see `database-design.md`, Section 3.1).
-3. **Login-context exclusions.** Text-change events from system components used for sign-in and credential entry (Google Play services and Android's credential manager) are ignored. Login screens built into third-party applications cannot be recognized in this way.
+3. **Login-context exclusions.** Text-change events from system components used for sign-in and credential entry (Google Play services and Android's credential manager) are ignored. Login screens built into third-party applications cannot be recognized in this way. This exclusion is not yet implemented at revision 794c61f (see the [Month 3 implementation report](../month-3/implementation-report.md), Section 11.3).
 
 These measures reduce, but do not eliminate, the risk. This limitation is included in the participant information.
 
@@ -149,7 +149,7 @@ Users can pause or resume collection through the application.
 
 Pausing monitoring must stop processing and storing new behavioral events, even if Android's accessibility service remains enabled.
 
-The interface also explains how to disable the accessibility service entirely in Android settings.
+The interface also explains how to disable the accessibility service entirely in Android settings. This explanation is not yet implemented at revision 794c61f.
 
 ## 10. Data Export
 
