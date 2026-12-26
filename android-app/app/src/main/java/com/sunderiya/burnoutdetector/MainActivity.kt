@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.sunderiya.burnoutdetector.feedback.FeedbackDashboard
 import com.sunderiya.burnoutdetector.assessment.AssessmentCard
+import com.sunderiya.burnoutdetector.export.ResearchExportCard
 import com.sunderiya.burnoutdetector.ui.theme.BurnoutDetectorTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
@@ -623,6 +624,10 @@ fun HomeScreen(
         controlsEnabled = controlsEnabled
     )
 
+    ResearchExportCard(
+        controlsEnabled = controlsEnabled
+    )
+
     FeedbackDashboard(
         controlsEnabled = controlsEnabled
     )
@@ -704,6 +709,12 @@ fun ConsentScreen(
                 "and response timestamps locally. When assessment " +
                 "reminders are enabled, the application records " +
                 "prompt display times even if no score is submitted."
+    )
+
+    Text(
+        "Research data export is voluntary. Exported copies " +
+                "are stored in a location selected by you and " +
+                "are not removed by in-app data deletion."
     )
 
     Text(
