@@ -15,6 +15,9 @@ import kotlinx.coroutines.launch
 import com.sunderiya.burnoutdetector.aggregation.WindowManager
 import com.sunderiya.burnoutdetector.aggregation.WindowSummary
 import com.sunderiya.burnoutdetector.monitoring.MonitoringClock
+import com.sunderiya.burnoutdetector.monitoring.MonitoringRuntimeState
+import com.sunderiya.burnoutdetector.feedback.BreakNotificationPublisher
+import com.sunderiya.burnoutdetector.feedback.BreakNotificationCoordinator
 import com.sunderiya.burnoutdetector.data.DatabaseCoordinator
 import com.sunderiya.burnoutdetector.data.WindowWriteResult
 import com.sunderiya.burnoutdetector.lifecycle.MonitoringLifecycleCoordinator
@@ -36,7 +39,7 @@ class BurnoutAccessibilityService : AccessibilityService() {
 
         private const val TIMER_INTERVAL_MS = 1_000L
 
-        private const val LIVE_COLLECTION_READY = false
+        internal const val LIVE_COLLECTION_READY = false
     }
 
     private val serviceScope = CoroutineScope(
@@ -290,6 +293,8 @@ class BurnoutAccessibilityService : AccessibilityService() {
             activeMonitoringSession == session
         ) {
 
+            MonitoringRuntimeState.markActive(session)
+
             startWindowTimer()
 
             return
@@ -307,6 +312,8 @@ class BurnoutAccessibilityService : AccessibilityService() {
             offsetMinutes = timestamp.offsetMinutes
         )
 
+        MonitoringRuntimeState.markActive(session)
+
         startWindowTimer()
 
         Log.d(TAG, "Window monitoring started")
@@ -314,11 +321,21 @@ class BurnoutAccessibilityService : AccessibilityService() {
 
     private fun discardWindowMonitoring() {
 
+        MonitoringRuntimeState.markInactive(
+            activeMonitoringSession
+        )
+
         stopWindowTimer()
 
         windowManager.discard()
 
         activeMonitoringSession = null
+
+        try {
+            BreakNotificationPublisher.cancel(applicationContext)
+        } catch (_: Exception) {
+            Log.e(TAG, "Notification cancellation failed")
+        }
     }
 
 
@@ -368,6 +385,29 @@ class BurnoutAccessibilityService : AccessibilityService() {
 
                     WindowWriteResult.SAVED -> {
                         Log.d(TAG, "Window summary saved")
+
+                        if (permit == null) {
+                            MonitoringRuntimeState.markWindowSaved(
+                                session
+                            )
+
+                            if (summary.isComplete &&
+                                MonitoringRuntimeState.isActive(session)
+                            ) {
+                                try {
+                                    BreakNotificationCoordinator
+                                        .onCompleteWindowSaved(
+                                            context = context,
+                                            session = session,
+                                            windowEndMs = summary.endTime
+                                        )
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    Log.e(TAG, "Notification evaluation failed")
+                                }
+                            }
+                        }
                     }
 
                     WindowWriteResult.DUPLICATE -> {

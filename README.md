@@ -7,7 +7,7 @@ BSc thesis project, University of Debrecen, Faculty of Informatics
 **Student:** Sunderiya Uuganbayar\
 **Supervisor:** Biro Piroska
 
-> **Status (November 30, 2026, revision `794c61f`):** research prototype. `LIVE_COLLECTION_READY = false`, so live behavioral collection is disabled. The application is **not ready for participant deployment** and is not a validated mental fatigue detection system.
+> **Status (December 26, 2026):** Month 4 completed at research prototype level. Tested revision: `41558d1`. Live behavioral collection remains disabled.
 
 ---
 
@@ -19,14 +19,14 @@ Self-reports will use the Karolinska Sleepiness Scale (KSS), a measure of subjec
 
 ## Current Development Status
 
-**Current milestone:** Month 3 completed at prototype level (feature extraction, aggregation, and local storage).
+**Current milestone:** Month 4 completed at research prototype level.
 
 | Month | Focus | Status |
 |---|---|---|
 | 1 | Literature review and problem definition | Completed; revised during Month 3 |
 | 2 | System design and monitoring prototype | Completed at prototype level |
 | 3 | Feature extraction, five-minute aggregation, and local storage | Completed at prototype level; live collection disabled |
-| 4 | Fatigue self-reports, export, personalized baseline, and anomaly detection | Planned |
+| 4 | Personalized baseline, anomaly detection and feedback | Completed at prototype level |
 | 5 | User study and data collection | Planned; conditional on technical readiness, supervisor agreement, and any required ethics approval |
 | 6 | Data analysis and validation | Planned |
 | 7–8 | Thesis writing and finalisation | Planned |
@@ -41,13 +41,18 @@ Self-reports will use the Karolinska Sleepiness Scale (KSS), a measure of subjec
 - Numeric typing, scrolling, and application-switching feature extraction.
 - Fixed five-minute window aggregation with minimum-activity suppression.
 - Local Room database with validation, a repository, and coordinated deletion.
-- Storage for KSS fatigue reports (the self-report interface is planned).
+- Personalized baseline modeling using median and MAD.
+- Rule-based behavioral anomaly detection.
+- Behavioral feedback dashboard and synthetic demonstration.
+- Optional break suggestions and notification safeguards.
+- Numerical sleepiness assessments and optional in-app reminders.
+- Consent-aware CSV and ZIP research data export.
 
 ## System Architecture
 
 ![Burnout Detector architecture overview](thesis/month-3/architecture-overview.png)
 
-*Conceptual architecture at revision 794c61f. All current processing and storage are local to the device.*
+*Historical Month 3 architecture. See the [Month 4 architecture](thesis/month-4/architecture.md) for additional modules.*
 
 Implementation-level diagrams:
 
@@ -74,7 +79,7 @@ Details: [Feature Extraction](thesis/month-3/feature-extraction.md).
 
 - `BurnoutDatabase` (Room, schema version 1, exported schema) stored as `burnout_detector.db` in application-private storage.
 - `interaction_windows`: one numeric summary per five-minute window, with a unique start time; no table stores individual events.
-- `fatigue_reports`: KSS prompts and responses (storage only).
+- `fatigue_reports`: Locally stored sleepiness prompts and responses.
 - `BurnoutRepository` validates and maps records before insertion; `DatabaseCoordinator` serializes access, re-checks write authorization, and deletes the database files with verification.
 
 ## Consent, Monitoring Authorization and Privacy Safeguards
@@ -96,20 +101,23 @@ Details: [Privacy Design](thesis/month-2/privacy-design.md) and [Implementation 
 
 ## Testing and Verification
 
-Regression run of November 30, 2026, on implementation revision `794c61f`:
+Full regression completed on December 26, 2026,
+on implementation revision `41558d1`.
 
-| Measure | Result |
-|---|---|
-| Unit tests (JVM) | 354 passed |
-| Instrumented tests (Android emulator) | 62 passed |
-| Total automated tests | 416 |
+| Test category | Result |
+|---|---:|
+| Unit tests | 457 passed |
+| Instrumented tests | 81 passed |
+| Total automated tests | 538 passed |
 | Failures | 0 |
+| Errors | 0 |
 | Skipped | 0 |
-| Success rate | 100% |
+| Final manual checks | 8 passed |
 
-The unit tests ran after a clean build, and the instrumented tests ran on an Android emulator (Medium_Phone_API_37.0) with Gradle 9.9.1. Eighteen manual interface tests passed, and selected checks were performed on a Samsung Galaxy S21 Ultra running Android 15. Passing tests demonstrate implementation behavior under the tested conditions; they do not validate mental fatigue detection.
+Passing tests demonstrate prototype functionality,
+not scientific detection accuracy.
 
-Details: [Month 3 Testing Report](thesis/month-3/testing-report.md) · Evidence: [unit test report](thesis/month-3/screenshots/07-unit-test-results.png), [instrumented test report](thesis/month-3/screenshots/08-instrumented-test-results.png).
+See the [Month 4 Testing Report](thesis/month-4/testing-report.md).
 
 ## Technology Stack
 
@@ -152,7 +160,7 @@ The unit test report is generated at `android-app/app/build/reports/tests/testDe
 
 ### Run the instrumented tests
 
-Start an emulator or connect a device, then run:
+Start a disposable test emulator and disconnect personal devices. Instrumented tests may delete local records and consent settings. Then run:
 
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest
@@ -163,11 +171,12 @@ The report is generated at `android-app/app/build/reports/androidTests/connected
 ### Running the prototype
 
 1. Install and open Burnout Detector.
-2. Read the research consent information and accept consent.
-3. Enable Burnout Detector Monitoring manually in Android Accessibility settings. On Android 13 and later, an APK installed outside an app store may first require **Allow restricted settings**.
-4. Return to the application and enable monitoring.
+2. Read and accept research consent.
+3. Explore the synthetic behavioral feedback demonstration.
+4. Save a voluntary test sleepiness assessment.
+5. Export test research records.
 
-Because `LIVE_COLLECTION_READY = false`, a monitoring request does not start behavioral data collection. Monitoring is paused by default after every process restart.
+Live behavioral collection remains disabled.
 
 ## Repository Structure
 
@@ -182,6 +191,12 @@ BurnoutDetector/
 |   |   |   |-- data/                 Room database, DAOs, repository, mapper, validators
 |   |   |   |-- lifecycle/            Monitoring lifecycle coordination
 |   |   |   |-- monitoring/           MonitoringClock
+|   |   |   |-- baseline/
+|   |   |   |-- detection/
+|   |   |   |-- analysis/
+|   |   |   |-- feedback/
+|   |   |   |-- assessment/
+|   |   |   |-- export/
 |   |   |   |-- ui/theme/             Compose theme
 |   |   |   `-- *.kt                  Service, consent, gate, filter, UI controller, MainActivity
 |   |   |-- src/test/                 JVM unit tests
@@ -193,6 +208,7 @@ BurnoutDetector/
 |   |-- month-1/                      Research foundation documents
 |   |-- month-2/                      System, database and privacy design; Month 2 reports
 |   |-- month-3/                      Month 3 reports, diagrams and test screenshots
+|   |-- month-4/                      Month 4 implementation and testing documents
 |   `-- research-foundation.md
 `-- README.md
 ```
@@ -206,6 +222,18 @@ BurnoutDetector/
 **Month 2 — System design and prototype:** [System Design](thesis/month-2/system-design.md) · [Database Design](thesis/month-2/database-design.md) · [Privacy Design](thesis/month-2/privacy-design.md) · [Architecture Diagram](thesis/month-2/architecture.drawio) · [Implementation Report](thesis/month-2/implementation-report.md) · [Testing Report](thesis/month-2/testing-report.md) · [Completion Summary](thesis/month-2/completion-summary.md)
 
 **Month 3 — Feature extraction and data storage:** [Feature Extraction](thesis/month-3/feature-extraction.md) · [Implementation Report](thesis/month-3/implementation-report.md) · [Testing Report](thesis/month-3/testing-report.md) · [Completion Summary](thesis/month-3/completion-summary.md) · [Architecture Overview](thesis/month-3/architecture-overview.png) · [System Architecture](thesis/month-3/architecture.png) · [Data Flow](thesis/month-3/data-flow.png)
+
+
+**Month 4 — Personalized analysis and feedback**
+
+- [Completion Summary](thesis/month-4/completion-summary.md)
+- [Architecture](thesis/month-4/architecture.md)
+- [Baseline Implementation](thesis/month-4/baseline-implementation.md)
+- [Anomaly Detection](thesis/month-4/anomaly-detection-implementation.md)
+- [Feedback Implementation](thesis/month-4/feedback-implementation.md)
+- [Assessment Implementation](thesis/month-4/assessment-implementation.md)
+- [Export Implementation](thesis/month-4/export-implementation.md)
+- [Testing Report](thesis/month-4/testing-report.md)
 
 ## Known Limitations and Unresolved Defects
 
@@ -221,13 +249,16 @@ BurnoutDetector/
 
 The prerequisites for participant data collection are listed in the [Implementation Report](thesis/month-3/implementation-report.md), Section 17.1.
 
-## Planned Month 4 Functionality
+## Month 5 — User Study Preparation
 
-- KSS self-report interface and scheduled fatigue prompts (FR09).
-- User-controlled data export (FR13).
-- Personalized baseline (FR14) and rule-based anomaly detection (FR15).
-- Experimental fatigue feedback (FR16).
-- Correction of the Month 3 defects listed above.
+- Resolve outstanding monitoring and privacy defects.
+- Validate live collection on physical devices.
+- Finalize the assessment protocol and methodology.
+- Review research consent with the supervisor.
+- Obtain any required research ethics approval.
+
+Participant-facing collection remains disabled until
+the necessary prerequisites are satisfied.
 
 ## Research Disclaimer
 

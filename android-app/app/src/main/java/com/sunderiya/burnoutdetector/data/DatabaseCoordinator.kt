@@ -1,6 +1,8 @@
 package com.sunderiya.burnoutdetector.data
 
 import android.content.Context
+import com.sunderiya.burnoutdetector.ConsentPreferences
+import kotlinx.coroutines.flow.first
 import com.sunderiya.burnoutdetector.MonitoringGate
 import com.sunderiya.burnoutdetector.aggregation.WindowSummary
 import com.sunderiya.burnoutdetector.data.local.BurnoutDatabase
@@ -45,6 +47,47 @@ object DatabaseCoordinator {
             val repository = createRepository(context)
 
             operation(repository)
+        }
+    }
+
+    internal suspend fun <T> withConsentedRepository(
+        context: Context,
+        privacyGeneration: Long,
+        operation: suspend (BurnoutRepository) -> T
+    ): T? {
+
+        return databaseMutex.withLock {
+
+            if (!MonitoringGate.isPrivacyGenerationValid(
+                    privacyGeneration
+                )
+            ) {
+                return@withLock null
+            }
+
+            val consent = ConsentPreferences(
+                context.applicationContext
+            ).consentTimestamp.first()
+
+            if (consent == null ||
+                !MonitoringGate.isPrivacyGenerationValid(
+                    privacyGeneration
+                )
+            ) {
+                return@withLock null
+            }
+
+            val repository = createRepository(context)
+            val result = operation(repository)
+
+            if (MonitoringGate.isPrivacyGenerationValid(
+                    privacyGeneration
+                )
+            ) {
+                result
+            } else {
+                null
+            }
         }
     }
 
