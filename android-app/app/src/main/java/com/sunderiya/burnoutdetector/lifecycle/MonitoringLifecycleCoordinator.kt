@@ -5,6 +5,7 @@ import androidx.annotation.MainThread
 import com.sunderiya.burnoutdetector.ConsentPreferences
 import com.sunderiya.burnoutdetector.MonitoringGate
 import com.sunderiya.burnoutdetector.data.DatabaseCoordinator
+import com.sunderiya.burnoutdetector.feedback.BreakNotificationPublisher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -84,7 +85,11 @@ object MonitoringLifecycleCoordinator {
 
             withContext(NonCancellable) {
 
-                preferences.setMonitoringEnabled(false)
+                try {
+                    BreakNotificationPublisher.cancel(context)
+                } finally {
+                    preferences.setMonitoringEnabled(false)
+                }
             }
         }
     }
@@ -113,6 +118,11 @@ object MonitoringLifecycleCoordinator {
                     stopMonitoring(
                         MonitoringStopReason.CONSENT_WITHDRAWN
                     )
+                }
+
+                failure = attemptCleanup(failure) {
+
+                    BreakNotificationPublisher.cancel(context)
                 }
 
                 failure = attemptCleanup(failure) {
@@ -168,6 +178,16 @@ object MonitoringLifecycleCoordinator {
                 failure = attemptCleanup(failure) {
 
                     preferences.setMonitoringEnabled(false)
+                }
+
+                failure = attemptCleanup(failure) {
+
+                    BreakNotificationPublisher.cancel(context)
+                }
+
+                failure = attemptCleanup(failure) {
+
+                    preferences.clearBreakNotificationData()
                 }
 
                 failure = attemptCleanup(failure) {

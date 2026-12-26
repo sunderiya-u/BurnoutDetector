@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.sunderiya.burnoutdetector.feedback.FeedbackDashboard
 import com.sunderiya.burnoutdetector.ui.theme.BurnoutDetectorTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
@@ -616,6 +617,10 @@ fun HomeScreen(
             }
         }
     }
+
+    FeedbackDashboard(
+        controlsEnabled = controlsEnabled
+    )
 
     Text(
         text = "Monitoring must be manually enabled again " +
