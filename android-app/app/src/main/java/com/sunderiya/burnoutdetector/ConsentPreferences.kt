@@ -40,6 +40,9 @@ class ConsentPreferences(context: Context) {
         private val LAST_NOTIFIED_WINDOW_END =
             longPreferencesKey("last_notified_window_end")
 
+        private val ASSESSMENT_REMINDERS_ENABLED =
+            booleanPreferencesKey("assessment_reminders_enabled")
+
         private val preferenceMutex = Mutex()
     }
 
@@ -176,6 +179,52 @@ class ConsentPreferences(context: Context) {
         )
     }
 
+    val assessmentRemindersEnabled: Flow<Boolean> =
+        appContext.consentDataStore.data.map { preferences ->
+
+            preferences[CONSENT_ACCEPTED_AT] != null &&
+                (preferences[ASSESSMENT_REMINDERS_ENABLED] ?: false)
+        }
+
+    suspend fun setAssessmentRemindersEnabled(
+        enabled: Boolean,
+        privacyGeneration: Long =
+            MonitoringGate.currentPrivacyGeneration()
+    ) {
+
+        preferenceMutex.withLock {
+
+            appContext.consentDataStore.edit { preferences ->
+
+                if (enabled) {
+
+                    check(
+                        MonitoringGate.isPrivacyGenerationValid(
+                            privacyGeneration
+                        )
+                    )
+
+                    check(
+                        preferences[CONSENT_ACCEPTED_AT] != null
+                    )
+                }
+
+                preferences[ASSESSMENT_REMINDERS_ENABLED] = enabled
+            }
+        }
+    }
+
+    internal suspend fun clearAssessmentReminderPreference() {
+
+        preferenceMutex.withLock {
+
+            appContext.consentDataStore.edit { preferences ->
+
+                preferences.remove(ASSESSMENT_REMINDERS_ENABLED)
+            }
+        }
+    }
+
     suspend fun saveConsent() {
 
         val request = MonitoringGate.beginActivationRequest()
@@ -284,6 +333,7 @@ class ConsentPreferences(context: Context) {
                 preferences[MONITORING_ENABLED] = false
 
                 preferences.remove(CONSENT_ACCEPTED_AT)
+                preferences.remove(ASSESSMENT_REMINDERS_ENABLED)
                 preferences.remove(BREAK_NOTIFICATIONS_ENABLED)
                 preferences.remove(LAST_BREAK_NOTIFICATION_AT)
                 preferences.remove(LAST_NOTIFIED_WINDOW_END)

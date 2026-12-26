@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.sunderiya.burnoutdetector.feedback.FeedbackDashboard
+import com.sunderiya.burnoutdetector.assessment.AssessmentCard
 import com.sunderiya.burnoutdetector.ui.theme.BurnoutDetectorTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
@@ -618,6 +619,10 @@ fun HomeScreen(
         }
     }
 
+    AssessmentCard(
+        controlsEnabled = controlsEnabled
+    )
+
     FeedbackDashboard(
         controlsEnabled = controlsEnabled
     )
@@ -680,7 +685,7 @@ fun ConsentScreen(
                 "• Correction frequency\n" +
                 "• Scrolling activity and variability\n" +
                 "• Application switching counts\n" +
-                "• Planned self-reported fatigue ratings"
+                "• Optional prototype sleepiness ratings"
     )
 
     Text(
@@ -692,6 +697,13 @@ fun ConsentScreen(
         "The application is designed to process interaction " +
                 "metadata and store aggregated five-minute " +
                 "summaries locally on your device."
+    )
+
+    Text(
+        "Optional sleepiness assessments store submitted scores " +
+                "and response timestamps locally. When assessment " +
+                "reminders are enabled, the application records " +
+                "prompt display times even if no score is submitted."
     )
 
     Text(
@@ -732,8 +744,8 @@ fun ConsentScreen(
 
     Text(
         "Development mode: live interaction collection is " +
-                "currently disabled. Fatigue assessment and " +
-                "detection functionality are not yet available."
+                "currently disabled. Assessment and detection " +
+                "features are available for prototype testing only."
     )
 
     Text(

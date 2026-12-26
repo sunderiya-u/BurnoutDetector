@@ -192,6 +192,11 @@ object MonitoringLifecycleCoordinator {
 
                 failure = attemptCleanup(failure) {
 
+                    preferences.clearAssessmentReminderPreference()
+                }
+
+                failure = attemptCleanup(failure) {
+
                     check(
                         DatabaseCoordinator.deleteDatabase(
                             context.applicationContext
